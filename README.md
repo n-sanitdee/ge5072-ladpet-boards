@@ -1,4 +1,4 @@
-# GE5072 Ladpet boards
+# Ladpet boards (GE5071 and GE5072)
 
 Saved snapshots of Ladpet class-wall boards, hosted for students on GitHub Pages.
 The live Ladpet app is a separate repo (`ge5072-class-wall`).
@@ -15,6 +15,15 @@ activities → their preset id (`wk13-spot9/`, …), a custom wall → `wall-<ti
 names it. A data file is only replaced by the same wall, so hand-made boards stay; edit a post's `"company"` in its
 data file to rename it and the next run keeps your name. Leading lists of full names ("First Last" lines) are dropped,
 because this site is public. `python3 tools/archive.py --dry-run` shows what it would do.
+
+**GE5071 (since 23 Dec 2026):** Ladpet stores these walls as `GE5071 BS11` (BS11 is a section in both courses). They go to
+`ge5071-<title>/`, never into a GE5072 folder, and `walls.json` lists them as `GE5071 BS11` for the GE5071 folder on the
+Ladpet teacher page. The folder shows only the sections that have a board. A second wall with the same title in the same
+section gets `ge5071-<title>-2/`. When a group's name is only its members' names, a surname typed by mistake is cut.
+
+**Timing:** GitHub starts the job late: every 7 hours on average in December 2026, up to 26 hours. An unsaved wall waits
+3 days in the database. To publish now: Actions → *Save Ladpet walls as boards* → *Run workflow*. The job also makes an empty
+commit after 45 quiet days, because GitHub turns a schedule off after 60 days without one.
 
 ## Adding a section board by hand
 

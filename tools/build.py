@@ -22,7 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 ACCENT = {"CA48": "#db2777", "EC30": "#0d9488", "BS11": "#c2410c",
-          "TS66": "#7c3aed", "CA50": "#2563eb", "AC21": "#15803d"}
+          "TS66": "#7c3aed", "CA50": "#2563eb", "AC21": "#15803d",
+          "TS57": "#2563eb", "BS15": "#db2777", "TS61": "#0d9488"}  # GE5071 (BS11 is in both courses)
 TINTS = ["#ffd9e2", "#fff0b3", "#cdf3e4", "#d4e8ff", "#e6dcff", "#ffe0c7"]
 
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -507,7 +508,7 @@ def section_page(week, cfg, sec, data):
 <script>document.documentElement.className=/^#p\\d+$/.test(location.hash)?'full':'tiles'</script>
 {FONTS}
 <style>{BASE_CSS}{SECTION_CSS}:root{{--acc:{ACCENT.get(code, "#6d4aff")}}}</style></head><body>
-<header class="top"><div class="row"><a class="pill" href="./">← All sections</a><span class="pill">GE5072 · Ladpet</span></div>
+<header class="top"><div class="row"><a class="pill" href="./">← All sections</a><span class="pill">{cfg.get("course", "GE5072")} · Ladpet</span></div>
 <h1 class="dsp"><span class="sticker">{code}</span> {esc(cfg["activity"])}</h1>
 <p>{esc(day)} · {len(posts)} {noun}</p></header>
 <section id="tiles"><div class="hint">Tap a {one} to <b>present</b> it to the class.</div><div class="grid">
@@ -633,7 +634,7 @@ def index_page(week, cfg, datas):
 <title>Ladpet · {esc(cfg["short"])}</title>
 {FONTS}
 <style>{BASE_CSS}{INDEX_CSS}{SCROLL_CSS if scroll else ''}</style></head><body>
-<header class="top"><div class="row"><span class="pill">GE5072 · Ladpet</span></div>
+<header class="top"><div class="row"><span class="pill">{cfg.get("course", "GE5072")} · Ladpet</span></div>
 <h1 class="dsp">{esc(cfg["title"])}</h1>
 <p>{esc(cfg["blurb"])} Tap a section to open its board.</p></header>
 <main>
@@ -642,7 +643,7 @@ def index_page(week, cfg, datas):
 </div>
 {soon_html}
 </main>
-<footer>Saved from Ladpet (GE5072) · names are the nicknames students chose.</footer>
+<footer>Saved from Ladpet ({cfg.get("course", "GE5072")}) · names are the nicknames students chose.</footer>
 {'' if scroll else f'<script>{FIT_INDEX}</script>'}
 </body></html>
 """
@@ -667,7 +668,10 @@ def walls_manifest():
             m = re.match(r"\w+ (\d+) (\w+) · (\d+):(\d+)", sec.get("class", ""))
             when = (datetime.strptime(f"{m.group(1)} {m.group(2)} {year} {m.group(3)}:{m.group(4)}", "%d %b %Y %H:%M")
                     .strftime("%Y-%m-%dT%H:%M:00+07:00")) if m else None
-            row = {"week": week, "section": sec["code"], "title": cfg["title"], "when": when}
+            when = sec.get("when") or when
+            # the Ladpet host page puts "GE5071 BS11" in its GE5071 folder, a bare code in the GE5072 folder
+            code = f'{cfg["course"]} {sec["code"]}' if cfg.get("course", "GE5072") != "GE5072" else sec["code"]
+            row = {"week": week, "section": code, "title": cfg["title"], "when": when}
             if board:
                 row["board"] = f"{week}/{lc}.html"
             if sec.get("wall"):

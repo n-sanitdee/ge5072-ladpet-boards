@@ -17,10 +17,16 @@ replaced by the same wall, so hand-made boards (CA48, EC30) are never touched;
 company names and nicknames typed by hand into a data file are kept
 (e.g. a pair's full names cut to first names, since this site is public).
 
+GE5071 (Mew, 23 Dec 2026: "Yes, set it up"): Ladpet stores these walls as "GE5071 BS11", because BS11 is a section in
+both courses. They go to ge5071-<title>/ and never join a GE5072 folder. A folder lists only the sections that have a
+board; a second wall with the same title in the same section gets its own folder (…-2), so nothing is dropped.
+
+GitHub starts the job late (every 7 hours on average in Dec 2026, up to 26 hours), so the app keeps an unsaved wall for 3 days.
+
 Signs in to Firebase as a throw-away anonymous user over REST (the public web
 config, no secrets) and deletes that user at the end. Deleting a wall needs it
 to be 3 h old (database.rules.json); a wall is only deleted after it was saved
-(or had nothing to save). The Ladpet app's own clean-up waits 6 h.
+(or had nothing to save). The Ladpet app's own clean-up waits 3 days.
 """
 import io
 import json
@@ -48,6 +54,7 @@ DRY = "--dry-run" in sys.argv
 TIMETABLE = [("CA48", 0, "11:30"), ("EC30", 0, "15:20"), ("BS11", 2, "08:30"),
              ("TS66", 2, "11:30"), ("CA50", 3, "11:30"), ("AC21", 3, "15:20")]
 SECTIONS = {c for c, _, _ in TIMETABLE}
+SECTIONS_5071 = ["BS11", "TS57", "BS15", "TS61"]  # order of the class days: Tue, Thu, Thu, Fri
 
 # Copied from ge5072-class-wall src/lib/presets.ts: preset → (week, activity, title, noun, singular)
 PRESETS = {
@@ -128,6 +135,17 @@ def guess_company(text, team):
     return team
 
 
+def short_names(team):
+    """GE5071: the group's name; when it is only the members' names, a surname typed by mistake is cut ("Ploy Saetang" → "Ploy")."""
+    name, members = team.get("name", ""), team.get("members") or []
+    members = list(members.values()) if isinstance(members, dict) else members
+    for m in members:
+        words = m.split()
+        if len(words) > 1 and len(words[-1]) >= 5:
+            name = name.replace(m, words[0])
+    return name
+
+
 def save_jpeg(data_url, full, thumb):
     raw = __import__("base64").b64decode(data_url.split(",", 1)[1])
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
@@ -157,9 +175,30 @@ def activity_folder(title):
     """A custom wall run as an existing activity (e.g. titled "Your Company", as BS11 was) joins that activity's folder."""
     t = slug(title)
     for f in ROOT.glob("*/sections.json"):
+        if f.parent.name.startswith("ge5071-"):
+            continue
         if t and slug(json.loads(f.read_text(encoding="utf-8")).get("activity", "")) == t:
             return f.parent.name
     return None
+
+
+def folder_5071(title, lc, code):
+    """ge5071-<title>/, or …-2, …-3 when that folder has another title or already has this section's board from another wall."""
+    n = 1
+    while True:
+        name = f"ge5071-{slug(title)}" + (f"-{n}" if n > 1 else "")
+        f, data = ROOT / name / "sections.json", ROOT / name / "data" / f"{lc}.json"
+        if not f.exists():
+            return name
+        if json.loads(f.read_text(encoding="utf-8"))["activity"] == title and \
+                (not data.exists() or json.loads(data.read_text(encoding="utf-8")).get("wall") == code):
+            return name
+        n += 1
+
+
+def new_cfg_5071(title):
+    return {"course": "GE5071", "title": title, "short": title, "activity": title, "blurb": "Posts from the class wall.",
+            "noun": "posts", "one": "post", "sections": []}
 
 
 def new_folder_cfg(pub, created):
@@ -193,8 +232,16 @@ def archive(fb, code, pub, created_ms, linked):
         print(f"  {code}: {pub['preset']} is private — not published")
         return "private"
     created = datetime.fromtimestamp(created_ms / 1000, TH)
-    section = pub.get("section")
-    if code in linked:
+    section = pub.get("section") or ""
+    ge5071 = section.startswith("GE5071 ")
+    title = (pub.get("title") or "").strip() or f"Class wall {code}"
+    if ge5071:
+        section = section.removeprefix("GE5071 ")
+        if section not in SECTIONS_5071:
+            print(f"  {code}: GE5071 section {section!r} is not a class — skipped")
+            return "skip"
+        folder = linked[code][0] if code in linked else folder_5071(title, section.lower(), code)
+    elif code in linked:
         folder, section = linked[code]
     elif section not in SECTIONS:
         print(f"  {code}: section {section!r} is not a class — skipped")
@@ -206,7 +253,7 @@ def archive(fb, code, pub, created_ms, linked):
     lc = section.lower()
     d = ROOT / folder
     cfg_file = d / "sections.json"
-    cfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else new_folder_cfg(pub, created)
+    cfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else new_cfg_5071(title) if ge5071 else new_folder_cfg(pub, created)
     data_file = d / "data" / f"{lc}.json"
     old = json.loads(data_file.read_text(encoding="utf-8")) if data_file.exists() else None
     if old and old.get("wall") != code:
@@ -234,7 +281,7 @@ def archive(fb, code, pub, created_ms, linked):
             # 11 Nov 2026: one free-text box per aspect — keep each sentence under its aspect ("Sales: …")
             fields = p.get("fields") or {}
             text = "\n".join(f"{a}: {(fields.get(f'f{i}') or '').strip()}" for i, a in enumerate(ASPECTS14) if (fields.get(f"f{i}") or "").strip()) or text
-        team = teams[tid].get("name", "")
+        team = short_names(teams[tid]) if ge5071 else teams[tid].get("name", "")
         row = {"n": n, "id": tid, "at": p.get("at", 0), "nick": o["nick"] if o and o.get("nick") else team,
                "company": o["company"] if o and o.get("company") else guess_company(text, team) if cfg.get("noun", "companies") == "companies" else team,
                "photo": bool(p.get("photo")), "text": text}
@@ -273,6 +320,10 @@ def archive(fb, code, pub, created_ms, linked):
     data_file.parent.mkdir(parents=True, exist_ok=True)
     data_file.write_text(json.dumps({"wall": code, "preset": pub["preset"], "saved": f"{saved:%A}, {saved.day} {saved:%B %Y} at {saved:%H:%M}",
                                      "prompt": prompt, "posts": out}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if ge5071 and not any(s["code"] == section for s in cfg["sections"]):
+        cfg["sections"].append({"code": section, "class": f"{created:%a} {created.day} {created:%b} · {created:%H:%M}",
+                                "when": f"{created:%Y-%m-%dT%H:%M}:00+07:00"})
+        cfg["sections"].sort(key=lambda s: SECTIONS_5071.index(s["code"]))
     for sec in cfg["sections"]:
         if sec["code"] == section:
             sec["wall"] = code

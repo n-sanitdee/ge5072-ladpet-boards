@@ -1,4 +1,4 @@
-# Every 10 minutes: save finished / joining-closed / nearly-expired Ladpet walls as boards, publish them,
+# Every 10 minutes (GitHub often starts it hours late): save finished / joining-closed / nearly-expired Ladpet walls as boards, publish them,
 # then delete walls that are 3 hours old. Uses only the public Firebase web config — no secrets.
 name: Save Ladpet walls as boards
 
@@ -37,3 +37,11 @@ jobs:
             commit -q -m "Boards saved from Ladpet walls ($(TZ=Asia/Bangkok date '+%d %b %H:%M'))"
           git push -q
           gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || echo "Pages build request failed (the push may start one anyway)."
+      # GitHub turns a public repository's schedule off after 60 days without a commit.
+      - name: Keep the schedule on
+        run: |
+          age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          if [ "$age" -lt 45 ]; then echo "Last commit $age days ago."; exit 0; fi
+          git -c user.name="ladpet-boards bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q --allow-empty -m "Keep the archive schedule on"
+          git push -q
