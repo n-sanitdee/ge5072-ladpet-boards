@@ -224,7 +224,9 @@ def new_folder_cfg(pub, created):
 # Never published (Mew, 20 Nov 2026): Week 16 peer review holds other groups' Final Projects and Mew's marks.
 # The wall is left alone here (not saved, not deleted at 3 h); the class wall's 6-hour clean-up deletes it, after
 # ge5072-class-wall scripts/collect-reviews.ts has copied it to Mew's private OneDrive folder.
-PRIVATE = {"wk16-review"}
+# ge5071-hello = GE5071 Week 1 introductions with the students' own photos (25 Dec 2026): never on this public site; the class
+# wall's clean-up deletes them after two weeks.
+PRIVATE = {"wk16-review", "ge5071-hello"}
 
 
 def archive(fb, code, pub, created_ms, linked):
